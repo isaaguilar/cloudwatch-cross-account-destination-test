@@ -170,3 +170,27 @@ source .venv/bin/activate
 - See `AGENT_INSTRUCTIONS.md` for comprehensive setup documentation
 - Terraform files contain detailed comments about resource configuration
 - Test files include logging for debugging integration issues
+
+
+## Deployment & operational notes
+
+The sections below describe implementation details that operators and reviewers should know when deploying or reviewing this repository.
+
+- Two-step destination provisioning
+   - Creating an `aws_cloudwatch_log_destination` triggers a connectivity test that attempts to deliver a message to the configured target during creation. That test requires the Lambda to accept invocations while the destination is being created, which can create a circular dependency if Lambda permissions are too strictly scoped.
+   - To handle this reliably we use a transient two-step flow during destination deployment:
+      1. Add a temporary, permissive `aws_lambda_permission` so the connectivity test can invoke the Lambda.
+      2. Apply Terraform to create the destination.
+      3. Replace the temporary permission with a scoped permission referencing the created destination ARN (or the source account), then remove the temporary permission.
+   - The repository includes a helper script that automates this flow:
+      - `terraform/destination/deploy.sh` — a small Terraform wrapper for the two-pass apply; it requires `PROFILE` to be set by the caller.
+
+- Lambda permission scoping (least privilege)
+   - The final, long-lived `aws_lambda_permission` should be scoped narrowly. Prefer one of these scopes in order of preference:
+      1. `source_arn = aws_cloudwatch_log_destination.log_destination.arn` (the destination ARN)
+      2. `source_arn = "arn:aws:logs:${var.aws_region}:${var.source_account_id}:log-group:*"` (restrict to the source account)
+   - Avoid retaining permissions that broadly match all log groups in the destination account (for example `arn:aws:logs:<region>:<destination_account>:log-group:*`) unless you have an explicit operational need.
+
+- Test harness behavior
+   - `run_tests.sh` activates the virtual environment, validates environment variables and AWS profiles, runs the integration test, and exits with a non-zero code on failure so the script is CI-friendly.
+   - The Python test harness prints a concise final line (`TEST PASSED` or `TEST FAILED: <reason>`) to make CI logs easy to scan.
