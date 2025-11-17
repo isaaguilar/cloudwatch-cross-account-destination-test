@@ -4,9 +4,6 @@ data "archive_file" "lambda_zip" {
   output_path = "${path.module}/lambda_function.zip"
 }
 
-## Removed ephemeral S3 bucket used for invocation markers. Tests no longer write to S3.
-## random_id and invocation bucket removed.
-
 resource "aws_lambda_function" "log_processor" {
   filename         = data.archive_file.lambda_zip.output_path
   function_name    = var.lambda_function_name
@@ -33,14 +30,19 @@ resource "aws_lambda_permission" "aws_cloudwatch_log_destination_bootstrap" {
   principal     = "logs.amazonaws.com"
 }
 
-resource "aws_lambda_permission" "allow_cloudwatch_logs_destination_arn" {
-  statement_id  = "AllowExecutionFromCloudWatchDestinationArn"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.log_processor.function_name
-  principal     = "logs.amazonaws.com"
-  source_arn    = aws_cloudwatch_log_destination.log_destination.arn
-  depends_on    = [aws_cloudwatch_log_destination.log_destination]
-}
+## Designated Subscriptions:
+## If a log group subscription filter points to an aws_cloudwatch_log_destination,
+## the Lambda permission must allow the CloudWatch Logs service principal
+## (logs.amazonaws.com) to invoke the function with the destination ARN as sourceArn.
+##
+# resource "aws_lambda_permission" "allow_cloudwatch_logs_destination_arn" {
+#   statement_id  = "AllowExecutionFromCloudWatchDestinationArn"
+#   action        = "lambda:InvokeFunction"
+#   function_name = aws_lambda_function.log_processor.function_name
+#   principal     = "logs.amazonaws.com"
+#   source_arn    = aws_cloudwatch_log_destination.log_destination.arn
+#   depends_on    = [aws_cloudwatch_log_destination.log_destination]
+# }
 
 
 

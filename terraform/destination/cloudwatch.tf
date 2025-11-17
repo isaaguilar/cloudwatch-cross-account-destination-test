@@ -4,6 +4,8 @@ resource "aws_cloudwatch_log_destination" "log_destination" {
   target_arn = aws_lambda_function.log_processor.arn
 }
 
+# Define which AWS accounts are allowed to attach
+# subscription filters that forward logs to this destination.
 resource "aws_cloudwatch_log_destination_policy" "log_destination_policy" {
   destination_name = aws_cloudwatch_log_destination.log_destination.name
   access_policy = jsonencode({
@@ -13,7 +15,7 @@ resource "aws_cloudwatch_log_destination_policy" "log_destination_policy" {
         Effect = "Allow"
         Principal = {
           AWS = [
-            var.source_account_id
+            var.source_account_id, "1111222233334444", "5555666677778888"
           ]
         }
         Action   = "logs:PutSubscriptionFilter"

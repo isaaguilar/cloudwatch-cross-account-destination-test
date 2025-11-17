@@ -280,6 +280,7 @@ log_retention_days     = 7
             print(
                 "[WARN] No Lambda log events detected (confidence low); consider increasing timeouts or using a longer-running test"
             )
+            raise RuntimeError("No Lambda log events detected")
 
     def cleanup(self):
         """Clean up all resources"""
