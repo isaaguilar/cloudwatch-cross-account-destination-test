@@ -78,6 +78,41 @@ python tests/integration_test.py
 
 ## Test Execution Flow
 
+```mermaid
+flowchart TD
+    subgraph ExternalAccounts["Environment AWS Accounts"]
+        LG1["Log Group A"]
+        LG2["Log Group B"]
+        LGn["Log Group N"]
+
+        SF1["Subscription Filter > Destination ARN"]
+        SF2["Subscription Filter > Destination ARN"]
+        SFn["Subscription Filter > Destination ARN"]
+
+        LG1 --> SF1
+        LG2 --> SF2
+        LGn --> SFn
+    end
+
+    subgraph YourAccount["Security AWS Account"]
+        DEST["CloudWatch Logs Destination
+            (resource policy allows multiple accounts)"]
+        LAMBDA["Lambda Function
+            (resource-based policy allows logs.amazonaws.com
+            sourceArn = external log group ARN)"]
+
+        SF1 --> DEST
+        SF2 --> DEST
+        SFn --> DEST
+        DEST --> LAMBDA
+    end
+
+    note["Invocation Principal: logs.amazonaws.com
+        SourceArn: each external log group ARN"]
+    DEST -.-> note
+
+```
+
 The integration test suite performs the following steps:
 
 1. **Environment Validation**
